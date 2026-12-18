@@ -1,0 +1,36 @@
+#! /usr/bin/env bash
+# Run the tests in TestCafe's remote-browser mode, opening the connect
+# URL with the given command, e.g.:
+#
+#   ./run-remote "open -a Safari" browse-periods view-authority
+#
+# This avoids TestCafe's native browser launcher, which on macOS needs
+# Automation and Screen Recording permissions that a CI runner can't grant.
+
+set -euo pipefail
+
+open_cmd=$1
+shift
+
+log=$(mktemp)
+npx testcafe --hostname localhost --retry-test-pages --skip-js-errors \
+  --selector-timeout 60000 remote "$@" > >(tee "$log") 2>&1 &
+testcafe=$!
+
+url=""
+for _ in $(seq 1 120); do
+  url=$(grep -oE 'http://[^ ]+/browser/connect[^ ]*' "$log" | head -1 || true)
+  [ -n "$url" ] && break
+  kill -0 "$testcafe" 2>/dev/null || break
+  sleep 1
+done
+
+if [ -z "$url" ]; then
+  echo "TestCafe did not print a connect URL" >&2
+  kill "$testcafe" 2>/dev/null || true
+  exit 1
+fi
+
+echo "Opening $url"
+$open_cmd "$url"
+wait "$testcafe"

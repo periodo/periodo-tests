@@ -1,0 +1,45 @@
+name: end-to-end tests on safari
+# Runs separately from the Chrome/Firefox workflow that client branches
+# dispatch, so macOS runner queue times don't hold up client PR checks.
+on:
+  push:
+  schedule:
+    - cron: '30 6 * * *'
+  workflow_dispatch:
+    inputs:
+      client_branch:
+        description: 'Client branch'
+        required: true
+        default: 'master'
+        type: string
+jobs:
+  run-tests:
+    runs-on: macos-latest
+    env:
+      CLIENT_BRANCH: ${{ github.event.inputs.client_branch || 'master' }}
+      HOST: http://127.0.0.1:5002
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v7
+        with:
+          python-version: 3
+      - run: make start_client
+      - run: npm install
+      - name: Pre-install TestCafe's macOS helper app
+        # testcafe-browser-tools copies this app into ~/.testcafe-browser-tools
+        # on first use without a lock; when two calls race (as happens when a
+        # remote browser connects) the second fails with EEXIST.
+        run: |
+          mkdir -p ~/.testcafe-browser-tools
+          cp -R "node_modules/testcafe-browser-tools/bin/mac/TestCafe Browser Tools.app" \
+            ~/.testcafe-browser-tools/
+      - name: Run tests on Safari
+        # Remote mode: we open the connect URL in Safari ourselves, because
+        # TestCafe's own launcher needs Automation and Screen Recording
+        # permissions that can't be granted non-interactively on a runner.
+        run: ./run-remote "open -a Safari" browse-periods view-authority
+      - if: always()
+        run: make -C periodo-client stop
