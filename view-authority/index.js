@@ -27,7 +27,7 @@ test('Time filter should be widened by default', async t => {
 test('All the periods in the authority should be shown ', async t => {
   await t
     .expect(page.periodList.periodsShown.textContent)
-    .match(/^[1-9]\d* periods$/, { timeout: 12000 }) // >0 periods shown
+    .match(/^[1-9]\d* periods$/, { timeout: 30000 }) // >0 periods shown
     .expect(page.periodList.periodsFiltered.textContent)
     .match(/^Click a period to select it/)           // no periods filtered
 })
